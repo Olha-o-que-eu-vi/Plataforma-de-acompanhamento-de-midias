@@ -28,7 +28,7 @@ public class User {
     public User(String name, String email, String password) {
         this.name = name;
         this.email = email;
-        this.password = password;a
+        this.password = password;
         this.role = Role.USER;
     }
 
