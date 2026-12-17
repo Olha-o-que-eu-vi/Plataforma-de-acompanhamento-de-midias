@@ -1,10 +1,38 @@
 package br.edu.ufape.backend.service;
+
+import br.edu.ufape.backend.exception.EmailAlreadyExistsException;
+import br.edu.ufape.backend.dto.RegisterDTO;
+import br.edu.ufape.backend.model.User;
+import br.edu.ufape.backend.repository.UserRepository;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
 @Service
 public class UserService {
 
+    private final UserRepository userRepository;
+    private final PasswordEncoder passwordEncoder;
 
-    public UserService() { }
+    public UserService(UserRepository userRepository, PasswordEncoder passwordEncoder) {
+        this.userRepository = userRepository;
+        this.passwordEncoder = passwordEncoder;
+    }
+
+    public User register(RegisterDTO register) {
+
+        if (userRepository.existsByEmail(register.getEmail())) {
+            throw new EmailAlreadyExistsException("E-mail já cadastrado!");
+        }
+
+        String encodedPassword = passwordEncoder.encode(register.getPassword());
+
+        User user = new User(
+                register.getName(),
+                register.getEmail(),
+                encodedPassword
+        );
+
+        return userRepository.save(user);
+    }
 
 }
