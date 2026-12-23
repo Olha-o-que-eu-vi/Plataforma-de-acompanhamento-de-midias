@@ -1,6 +1,8 @@
+
 package br.edu.ufape.backend.service;
 
 import br.edu.ufape.backend.dto.RegisterDTO;
+import br.edu.ufape.backend.dto.LoginDTO;
 import br.edu.ufape.backend.exception.EmailAlreadyExistsException;
 import br.edu.ufape.backend.model.Role;
 import br.edu.ufape.backend.model.User;
@@ -12,9 +14,12 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.authentication.BadCredentialsException;
+
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -28,6 +33,8 @@ class UserServiceTest {
 
     @InjectMocks
     private UserService userService;
+
+    // TESTES DE CADASTRO - US01
 
     @Test
     void shouldRegisterUserSuccessfully() {
@@ -126,4 +133,75 @@ class UserServiceTest {
         assertEquals(Role.USER, result.getRole());
     }
 
+    // TESTES DE AUTENTICAÇÃO - US02 T02.2
+
+    @Test
+    void shouldValidateCredentialsSuccessfully() {
+
+        LoginDTO login = new LoginDTO();
+        login.setEmail("joao@email.com");
+        login.setPassword("Senha123!");
+
+        User user = new User(
+                "João",
+                "joao@email.com",
+                "hash_da_senha"
+        );
+
+        when(userRepository.findByEmail("joao@email.com"))
+                .thenReturn(Optional.of(user));
+
+        when(passwordEncoder.matches("Senha123!", "hash_da_senha"))
+                .thenReturn(true);
+
+        User result = userService.validateCredentials(login);
+
+        assertNotNull(result);
+        assertEquals("joao@email.com", result.getEmail());
+
+        verify(passwordEncoder).matches("Senha123!", "hash_da_senha");
+    }
+
+    @Test
+    void shouldThrowExceptionWhenEmailDoesNotExist() {
+
+        LoginDTO login = new LoginDTO();
+        login.setEmail("inexistente@email.com");
+        login.setPassword("Senha123!");
+
+        when(userRepository.findByEmail("inexistente@email.com"))
+                .thenReturn(Optional.empty());
+
+        assertThrows(
+                BadCredentialsException.class,
+                () -> userService.validateCredentials(login)
+        );
+
+        verify(passwordEncoder, never()).matches(anyString(), anyString());
+    }
+
+    @Test
+    void shouldThrowExceptionWhenPasswordIsIncorrect() {
+
+        LoginDTO login = new LoginDTO();
+        login.setEmail("joao@email.com");
+        login.setPassword("SenhaErrada!");
+
+        User user = new User(
+                "João",
+                "joao@email.com",
+                "hash_da_senha"
+        );
+
+        when(userRepository.findByEmail("joao@email.com"))
+                .thenReturn(Optional.of(user));
+
+        when(passwordEncoder.matches("SenhaErrada!", "hash_da_senha"))
+                .thenReturn(false);
+
+        assertThrows(
+                BadCredentialsException.class,
+                () -> userService.validateCredentials(login)
+        );
+    }
 }
